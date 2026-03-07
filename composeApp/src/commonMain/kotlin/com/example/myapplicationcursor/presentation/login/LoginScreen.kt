@@ -31,15 +31,19 @@ fun LoginScreen(
     onLoginSuccess: () -> Unit,
     viewModel: LoginViewModel = koinViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    // 1. Observe State
+    val state by viewModel.state.collectAsState()
 
-    LaunchedEffect(uiState.isLoggedIn) {
-        if (uiState.isLoggedIn) {
-            viewModel.resetLoginState()
-            onLoginSuccess()
+    // 2. React to Effects (one-time events)
+    LaunchedEffect(Unit) {
+        viewModel.effect.collect { effect ->
+            when (effect) {
+                is LoginEffect.NavigateToMain -> onLoginSuccess()
+            }
         }
     }
 
+    // 3. Render State and send Intents to the ViewModel
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -68,8 +72,8 @@ fun LoginScreen(
             Spacer(Modifier.height(40.dp))
 
             OutlinedTextField(
-                value = uiState.username,
-                onValueChange = viewModel::onUsernameChanged,
+                value = state.username,
+                onValueChange = { viewModel.onIntent(LoginIntent.UsernameChanged(it)) },
                 label = { Text("Usuario") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -78,8 +82,8 @@ fun LoginScreen(
             Spacer(Modifier.height(16.dp))
 
             OutlinedTextField(
-                value = uiState.password,
-                onValueChange = viewModel::onPasswordChanged,
+                value = state.password,
+                onValueChange = { viewModel.onIntent(LoginIntent.PasswordChanged(it)) },
                 label = { Text("Contraseña") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
@@ -87,10 +91,10 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (uiState.error != null) {
+            if (state.error != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = uiState.error!!,
+                    text = state.error!!,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -99,11 +103,11 @@ fun LoginScreen(
             Spacer(Modifier.height(32.dp))
 
             Button(
-                onClick = viewModel::login,
-                enabled = !uiState.isLoading,
+                onClick = { viewModel.onIntent(LoginIntent.LoginClicked) },
+                enabled = !state.isLoading,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (uiState.isLoading) {
+                if (state.isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(20.dp),
                         strokeWidth = 2.dp,
@@ -117,7 +121,7 @@ fun LoginScreen(
             Spacer(Modifier.height(16.dp))
 
             Text(
-                text = "Usuario: usuario / Contraseña: 1234",
+                text = "Usuario: user / Contraseña: 1234",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline
             )
